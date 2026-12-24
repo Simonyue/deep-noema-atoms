@@ -45,11 +45,44 @@ Atoms 的核心竞争力在于 **SOP 驱动的多智能体协作（Multi-Agent�
 
 ---
 
-## 三、 如果继续投入时间，扩展规划与优先级判断
+## 三、 已预留的可扩展能力、当前用法与演进路径
 
-已提前在代码中做好 **Agent Registry（`src/lib/agents/registry.ts`）**、**LLM Provider 适配层（`src/lib/llm/provider.ts`）** 与 **Sandbox Compiler/Bridge 解耦**，后续演进按优先级排序：
+本项目并非写死逻辑的一次性原型，在代码与数据层已明确预留了 **角色扩展、多级审批、多租户权限、模型与沙箱解耦** 五个关键扩展接口：
 
-1. **P0 — 多模型 Race Mode 与 Diff 审阅视图**：基于 `LLMProvider` 接入 Claude / OpenAI / DeepSeek，支持初始构建双路并行竞速预览对比，以及每轮增量修改的代码行级 Diff 视图。
-2. **P0 — 远程微容器沙箱升级（E2B / Daytona）**：保留上层工作台与协议不变，将复杂全栈项目的执行引擎可切换为真实容器，支持任意 npm 包安装与自定义后端 Route 生成。
-3. **P1 — 扩展更多内置 Atoms Cloud 能力与专家 Agent**：沿用 `RuntimeBridge` 插件范式新增 `window.atomsAuth`（内置登录）与 `window.atomsAI`（免 Key 调大模型）；在 `AGENT_REGISTRY` 中注册 `Bob`（系统架构师）与 `Sarah`（SEO 优化专家）。
-4. **P2 — 租户隔离与生产化运维**：将 `app_records` 升级为按项目独立 Neon Branch 隔离，引入用户体系、团队协作、自定义域名绑定与可观测性埋点（Token/耗时/构建成功率看板）。
+### 1. 角色与多智能体工作流扩展
+- **代码预留位置**：
+  - `src/lib/agents/registry.ts`：定义 `AgentDefinition`、`AGENT_REGISTRY` 注册表与 `WorkflowStepSpec` 流水线步骤契约（含 `parallelGroup` 并行分组字段）。
+  - `src/lib/llm/provider.ts`：模型无关的 `LLMProvider` 流式抽象层（当前实现 `GeminiProvider`）。
+  - `src/lib/db/schema.ts`：`messages.agent_name` 与 `route` 均为自由文本字段，无数据库 ENUM 锁死。
+- **当前怎么用**：工作台默认以 **Team Mode（Mike 路由 → Emma 规划 → Alex 编码 + QA 校验）** 运行，可一键切换 **Fast Mode** 跳过规划直达编码，或右上角切换 `Gemini 3.1 Pro / 3.5 Flash`。
+- **后续怎么拓展**：
+  - 新增专家角色（如 **Bob 系统架构师**、**Sarah SEO 专家**、**安全审计 Agent**）时，只需在 `AGENT_REGISTRY` 注册角色定义与 Prompt，并将 `orchestrator.ts` 升级为读取 `WorkflowStepSpec[]` 的通用 DAG 执行器即可；
+  - 接入 Claude / OpenAI / DeepSeek 或实现 **Race Mode（双模型并行竞速对比）** 时，只需新增对应的 `LLMProvider` Adapter 并给步骤标注相同 `parallelGroup`，前端流式协议与存储层零改动。
+
+### 2. 多级审批流程（Human-in-the-Loop & 发布门禁）
+- **代码预留位置**：
+  - `src/lib/db/schema.ts`：`messages.status` 已支持状态机（`completed | awaiting_approval | approved | cancelled | error`）+ 弹性 `metadata_json` 持久化审批负载。
+  - `src/lib/agents/registry.ts`：`WorkflowStepSpec` 预留了节点级 `requiresApproval` 与 `approvalPermission` 字段。
+  - `projects.published_snapshot_id`：线上发布指针与开发态不可变快照 `snapshots` 彻底解耦。
+- **当前怎么用**：
+  - **规划审批**：在首页或工作台勾选 **「先审规划」** 后发送需求，Emma 输出蓝图卡片后工作流自动落库暂停（刷新页面不丢失），用户可勾选删减功能、追加补充要求，点击「确认方案，交给 Alex 构建」断点续跑；
+  - **发布控制**：开发态可反复迭代 `v1 → v2 → v3`，只有主动在「发布上线」弹窗点击更新时，线上 `/s/[slug]` 指针才会原子切换。
+- **后续怎么拓展**：
+  - 若需升级为企业级多级审批（如 *需求审批 → 数据库 Schema 变更审批 → 代码 Diff 上线审批*、指定审批人/会签/驳回打回），只需新增 `workflow_runs`（流水线运行实例与当前停留节点）和 `approval_tasks`（节点审批记录与审计日志）两张表，无缝复用现有不可变快照与 SSE 推送链路。
+
+### 3. 多租户与细粒度权限（Auth + RBAC + RLS）
+- **代码预留位置**：
+  - `src/lib/db/schema.ts`：`projects` 表已前置 `workspace_id` 多租户索引字段，`snapshots` / `messages` / `app_records` 均按 `project_id` 级联隔离。
+  - `src/lib/auth/context.ts`：已抽离 `WorkspaceRole`（`owner | admin | editor | viewer`）、`PermissionAction`（`project:read | project:write | project:publish | project:rollback | project:approve | db:write`）、`resolveRequestContext()` 与 `assertPermission()` 权限校验契约。
+  - `src/app/api/projects/[id]/route.ts`：敏感操作已显式拆分为 `publish / unpublish / rollback / cancel_plan` 语义动作，可直接对接权限点。
+- **当前怎么用**：为满足笔试“免登录开箱即用”要求，前端自动生成匿名 `workspaceId` 绑定个人项目列表，`resolveRequestContext()` 在演示模式下默认放行 `owner` 权限；公网防护通过 `src/lib/rate-limit.ts` 的 IP 限流与可选 BYOK 兜底。
+- **后续怎么拓展（3 步平滑上生产）**：
+  1. **接入身份认证**：引入 Better Auth / NextAuth / Clerk，在 `resolveRequestContext()` 中将匿名 `workspaceId` 替换为服务端 Session 校验出的真实 `userId` 与所属组织 `workspaceId`；
+  2. **接入团队 RBAC**：新增 `users`、`workspaces`、`workspace_members(user_id, workspace_id, role)` 三张表，在各 API Route 入口调用 `assertPermission(ctx, action)`（例如仅 `admin/owner` 可执行 `project:publish`、`project:rollback` 与审批决策，`editor` 可迭代开发，`viewer` 仅只读）；
+  3. **数据库层兜底**：依托原生 Neon PostgreSQL 开启 **Row-Level Security（RLS）** 策略，按 `workspace_id` 做行级数据隔离。
+
+### 4. 如果继续投入时间的优先级路线图
+1. **P0 — 多模型 Race Mode 与代码 Diff 视图**：基于 `LLMProvider` 接入多模型并发对比，并增加每轮增量修改的行级 Diff 审阅。
+2. **P0 — 远程微容器沙箱可选引擎（E2B / Daytona）**：依托已解耦的 `Compiler` / `RuntimeBridge` 分层，为复杂全栈项目提供真容器运行时（支持任意 npm 包与自定义服务端 API）。
+3. **P1 — 扩展内置云能力与专家角色**：沿用 `RuntimeBridge` 插件模式新增 `window.atomsAuth`（内置登录）与 `window.atomsAI`（应用内免 Key 调模型）；在 `AGENT_REGISTRY` 注册 `Bob` / `Sarah`。
+4. **P2 — 企业级多租户与可观测性**：启用上述 Auth + RBAC + RLS 与多级审批，将 `app_records` 升级为每项目独立 Neon Branch，补齐 Token/耗时/构建成功率可观测看板。

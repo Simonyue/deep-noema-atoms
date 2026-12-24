@@ -1,5 +1,6 @@
 import type { AgentName } from '../types';
 import type { SupportedModel } from '../llm/provider';
+import type { PermissionAction } from '../auth/context';
 
 export interface AgentDefinition {
   id: Lowercase<AgentName>;
@@ -11,10 +12,23 @@ export interface AgentDefinition {
 }
 
 /**
+ * Declarative workflow step contract for extending the SOP pipeline with
+ * additional roles (e.g., Bob/Architect, Sarah/SEO), parallel Race Mode nodes,
+ * or multi-stage approval gates bound to RBAC permissions.
+ */
+export interface WorkflowStepSpec {
+  stepId: string;
+  agent: Exclude<AgentName, 'User'>;
+  requiresApproval?: boolean;
+  approvalPermission?: PermissionAction;
+  parallelGroup?: string;
+}
+
+/**
  * Pluggable Multi-Agent Registry.
  * Extend this registry to add specialized Atoms agents (e.g., Bob/Architect,
- * Sarah/SEO Specialist, or parallel Race Mode evaluators) without changing
- * the streaming transport or workspace UI shell.
+ * Sarah/SEO Specialist, Security Reviewer, or parallel Race Mode evaluators)
+ * without changing the streaming transport or workspace UI shell.
  */
 export const AGENT_REGISTRY: Record<Exclude<AgentName, 'User'>, AgentDefinition> = {
   Mike: {
@@ -50,3 +64,15 @@ export const AGENT_REGISTRY: Record<Exclude<AgentName, 'User'>, AgentDefinition>
     badgeColor: 'rose',
   },
 };
+
+export const DEFAULT_BUILD_PIPELINE: WorkflowStepSpec[] = [
+  { stepId: 'route', agent: 'Mike' },
+  {
+    stepId: 'plan',
+    agent: 'Emma',
+    requiresApproval: false,
+    approvalPermission: 'project:approve',
+  },
+  { stepId: 'implement', agent: 'Alex' },
+  { stepId: 'verify', agent: 'QA' },
+];
