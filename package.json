@@ -1,0 +1,45 @@
+{
+  "name": "atoms-studio",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build:sandbox": "node scripts/build-sandbox-vendor.mjs",
+    "predev": "npm run build:sandbox",
+    "dev": "next dev",
+    "prebuild": "npm run build:sandbox",
+    "build": "next build",
+    "start": "next start",
+    "lint": "next lint",
+    "db:push": "drizzle-kit push",
+    "seed": "tsx scripts/seed.ts"
+  },
+  "dependencies": {
+    "@google/genai": "^1.0.0",
+    "@neondatabase/serverless": "^1.0.0",
+    "@tailwindcss/browser": "^4.1.4",
+    "clsx": "^2.1.1",
+    "drizzle-orm": "^0.41.0",
+    "jszip": "^3.10.1",
+    "lucide-react": "^0.487.0",
+    "nanoid": "^5.1.5",
+    "next": "^15.5.31",
+    "react": "19.1.0",
+    "react-dom": "19.1.0",
+    "recharts": "^2.15.2",
+    "sucrase": "^3.35.0",
+    "tailwind-merge": "^3.2.0",
+    "zod": "^3.24.2"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.1.4",
+    "@types/node": "^22.14.0",
+    "@types/react": "^19.1.0",
+    "@types/react-dom": "^19.1.0",
+    "dotenv": "^16.5.0",
+    "drizzle-kit": "^0.30.6",
+    "esbuild": "^0.25.2",
+    "tailwindcss": "^4.1.4",
+    "tsx": "^4.19.3",
+    "typescript": "^5.8.3"
+  }
+}
