@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import {
-  Check,
   ChevronDown,
   ChevronUp,
   Cpu,
@@ -196,23 +195,20 @@ export function AgentPipelineBar({
   ];
 
   return (
-    <div className="border-b border-black/[0.06] bg-white/85 backdrop-blur-md px-3 py-2 shrink-0">
-      <div className="flex items-center justify-between gap-1">
-        <div className="flex items-center gap-1 overflow-x-auto min-w-0">
+    <div className="border-b border-black/[0.06] bg-white/85 backdrop-blur-md px-3 py-2.5 shrink-0">
+      <div className="flex items-center justify-between gap-1.5 min-h-[30px]">
+        <div className="flex items-center gap-1 overflow-x-auto no-scrollbar min-w-0 py-0.5">
           {nodes.map((node, idx) => (
             <React.Fragment key={node.id}>
               <Tooltip content={node.tip} subtext={node.subtip} side="bottom">
                 <button
                   type="button"
                   onClick={node.onClick}
-                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] font-medium transition-all duration-150 active:scale-[0.97] shrink-0 ${stateStyles[node.state]}`}
+                  className={`inline-flex items-center gap-1 px-2 py-1 rounded-full border text-[11px] leading-none font-medium transition-all duration-150 active:scale-[0.97] shrink-0 ${stateStyles[node.state]}`}
                 >
                   <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotStyles[node.state]}`} />
                   <span>{node.name}</span>
                   <span className="text-[10px] opacity-60 hidden sm:inline">{node.role}</span>
-                  {node.state === 'done' && (
-                    <Check className="w-2.5 h-2.5 text-emerald-600 -ml-0.5" />
-                  )}
                 </button>
               </Tooltip>
               {idx < nodes.length - 1 && (
