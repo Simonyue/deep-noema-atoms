@@ -2,7 +2,7 @@
 
 - **在线体验链接**：`https://atoms.deepnoema.com`（免登录即用，已预置 2 个精选全栈案例，也支持自由输入 Prompt 创建新应用）
 - **独立发布案例直达**：`https://atoms.deepnoema.com/s/sprintflow` · `https://atoms.deepnoema.com/s/ledgerpulse`
-- **GitHub 源码仓库**：`<待填入你的公开仓库地址>`
+- **GitHub 源码仓库**：https://github.com/Simonyue/deep-noema-atoms
 
 ---
 
