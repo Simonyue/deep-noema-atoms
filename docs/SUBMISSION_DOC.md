@@ -32,6 +32,7 @@ Atoms 的核心竞争力在于 **SOP 驱动的多智能体协作（Multi-Agent�
 
 ### 已完成（均已端到端跑通并上线）
 - [x] **免登录匿名工作区与服务端持久化**：基于 Neon PostgreSQL 4 张表（`projects` / `snapshots` / `messages` / `app_records`）实现项目、对话、版本、业务数据全量持久化。
+- [x] **Multi-Agent 可观测 SOP 流水线与 Apple HIG 交互**：工作台左侧顶部常驻 `Mike → Emma → Alex → QA` 四节点实时状态栏（含 5 通道可展开路由视图），每轮对话持久保留 Mike 路由决策标签；界面遵循 Apple HIG 视觉克制规范（毛玻璃层级、分段控件、微光焦点反馈、最小化解释文案）。
 - [x] **Multi-Agent 流式协作全流程**：Mike 路由与问答、Emma 结构化规划与可选人工审阅门禁（刷新不丢待审状态）、Alex 流式多文件写入与多轮增量 Patch、`<db_init>` 自动灌入云端种子数据。
 - [x] **零外部 CDN 沙箱与工程视图**：桌面/平板/手机响应式预览、多文件 Code 编辑器（手改保存热预览）、不可变版本快照切换与一键回滚、QA 报错诊断条一键修复。
 - [x] **核心亮点 A — Visual Editor**：支持预览内悬停高亮、React Fiber 组件名识别、**0ms 免 AI 即时改文案** 与 **带组件上下文的 AI 精准局部修改**。

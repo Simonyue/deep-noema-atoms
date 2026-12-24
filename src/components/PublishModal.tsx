@@ -103,11 +103,11 @@ export function PublishModal({
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-zinc-950/40 backdrop-blur-[2px] p-4">
-      <div className="w-full max-w-lg rounded-2xl border border-zinc-200 bg-white shadow-2xl overflow-hidden">
-        <div className="flex items-center justify-between px-5 py-4 border-b border-zinc-100">
+      <div className="w-full max-w-md rounded-2xl border border-black/[0.08] bg-white/95 backdrop-blur-xl shadow-2xl overflow-hidden">
+        <div className="flex items-center justify-between px-5 py-3.5 border-b border-black/[0.06]">
           <div className="flex items-center gap-2">
-            <Globe className="w-4 h-4 text-indigo-600" />
-            <h2 className="text-sm font-semibold text-zinc-900">原子发布与独立部署</h2>
+            <Globe className="w-4 h-4 text-[#0071e3]" />
+            <h2 className="text-sm font-semibold text-[#1d1d1f]">发布上线</h2>
           </div>
           <button
             onClick={onClose}
@@ -133,8 +133,8 @@ export function PublishModal({
               </div>
               <p className="text-[11px] text-zinc-500">
                 {hasUnpublishedChanges
-                  ? `当前工作区预览的是 v${activeSnapshot?.version}，点击更新即可原子切换线上版本。`
-                  : '线上发布指针与开发态解耦，后续在工作区继续迭代不会破坏已上线版本。'}
+                  ? `当前预览 v${activeSnapshot?.version}，可更新线上版本`
+                  : '线上版本与开发态快照独立隔离'}
               </p>
             </div>
             {isPublished && (
@@ -164,7 +164,7 @@ export function PublishModal({
           {/* Live Link Box */}
           {isPublished && liveUrl && (
             <div className="rounded-xl border border-indigo-200 bg-indigo-50/40 p-3 space-y-2">
-              <div className="text-[11px] font-medium text-indigo-900">公开访问地址（纯净无工作台壳，连通 Cloud DB）</div>
+              <div className="text-[11px] font-medium text-[#0071e3]">公开访问地址</div>
               <div className="flex items-center gap-2">
                 <code className="flex-1 px-2.5 py-1.5 rounded-lg bg-white border border-indigo-100 text-xs font-mono text-zinc-800 truncate">
                   {liveUrl}

@@ -85,7 +85,7 @@ export function SettingsModal({ open, onClose, onChange }: SettingsModalProps) {
               </button>
             </div>
             <p className="text-[11px] text-zinc-400">
-              注：Mike 路由调度与 Emma 需求规划默认使用 Gemini 3.5 Flash Lite 保持极速交互体验。
+              Mike / Emma 默认使用 Gemini 3.5 Flash Lite。
             </p>
           </div>
 
@@ -101,8 +101,8 @@ export function SettingsModal({ open, onClose, onChange }: SettingsModalProps) {
               placeholder="留空则默认使用演示站点内置额度..."
               className="w-full px-3 py-2 rounded-lg border border-zinc-200 text-xs font-mono focus:outline-none focus:ring-2 focus:ring-indigo-500/20 focus:border-indigo-500"
             />
-            <p className="text-[11px] text-zinc-500 leading-relaxed">
-              仅保存在你的浏览器本地 <code className="font-mono">localStorage</code>，通过请求头透传给服务端代理，不写入数据库。填入后可绕过演示环境的 IP 频率限制。
+            <p className="text-[11px] text-zinc-400">
+              仅保存在本地浏览器，不写入服务器数据库。
             </p>
           </div>
         </div>
