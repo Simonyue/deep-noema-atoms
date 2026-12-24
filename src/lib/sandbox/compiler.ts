@@ -98,6 +98,7 @@ export function compileProjectToHtml(params: {
   <script src="/sandbox/tailwindcss-browser.js"></script>
   <script src="/sandbox/vendor.js"></script>
   <style>
+    :root { color-scheme: light; }
     * { box-sizing: border-box; }
     html, body, #root { min-height: 100%; margin: 0; padding: 0; }
     body { font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif; }
