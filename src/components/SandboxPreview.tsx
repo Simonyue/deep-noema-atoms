@@ -16,6 +16,7 @@ import {
 } from 'lucide-react';
 import { compileProjectToHtml } from '@/lib/sandbox/compiler';
 import { applyInstantTextPatch } from '@/lib/sandbox/instant-edit';
+import { Tooltip } from './Tooltip';
 import type {
   ProjectFile,
   SandboxErrorContext,
@@ -170,19 +171,25 @@ export function SandboxPreview({
     <div className="h-full flex flex-col bg-[#f5f5f7] relative min-h-0">
       {/* Preview Sub-toolbar */}
       <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/[0.06] bg-white/85 backdrop-blur-md">
-        <button
-          type="button"
-          disabled={!compiled || isStreaming}
-          onClick={() => onToggleInspectMode(!inspectMode)}
-          className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all disabled:opacity-40 ${
-            inspectMode
-              ? 'bg-[#0071e3] text-white shadow-xs'
-              : 'border border-black/[0.08] bg-white text-zinc-700 hover:bg-zinc-50'
-          }`}
+        <Tooltip
+          content="Visual Editor 点选修改"
+          subtext="开启后点击页面任意元素，支持 0ms 即时改文案或发给 Alex 改样式"
+          side="bottom"
         >
-          <Crosshair className="w-3.5 h-3.5" />
-          <span>点选修改</span>
-        </button>
+          <button
+            type="button"
+            disabled={!compiled || isStreaming}
+            onClick={() => onToggleInspectMode(!inspectMode)}
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all disabled:opacity-40 ${
+              inspectMode
+                ? 'bg-[#0071e3] text-white shadow-xs'
+                : 'border border-black/[0.08] bg-white text-zinc-700 hover:bg-zinc-50'
+            }`}
+          >
+            <Crosshair className="w-3.5 h-3.5" />
+            <span>点选修改</span>
+          </button>
+        </Tooltip>
 
         <div className="flex items-center gap-1.5">
           <div className="inline-flex items-center p-0.5 rounded-full bg-zinc-200/65">

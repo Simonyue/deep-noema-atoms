@@ -29,6 +29,7 @@ import { CloudDbPanel } from './CloudDbPanel';
 import { PlanCard } from './PlanCard';
 import { PublishModal } from './PublishModal';
 import { SettingsModal } from './SettingsModal';
+import { Tooltip } from './Tooltip';
 import { formatDuration, formatRelativeTime } from '@/lib/utils';
 import { getStoredCustomApiKey, getStoredModel } from '@/lib/workspace-client';
 import type { SupportedModel } from '@/lib/llm/provider';
@@ -546,14 +547,16 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
           {/* Version History Dropdown */}
           {snapshots.length > 0 && (
             <div className="relative">
-              <button
-                onClick={() => setVersionMenuOpen((v) => !v)}
-                className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-black/[0.07] bg-white/80 text-[11px] font-mono text-zinc-600 hover:bg-white transition"
-              >
-                <History className="w-3 h-3 text-zinc-400" />
-                v{activeSnapshot?.version ?? 1}
-                <ChevronDown className="w-3 h-3 text-zinc-400" />
-              </button>
+              <Tooltip content="版本历史与回滚" subtext="可切换查看任意历史快照或一键回滚恢复" side="bottom">
+                <button
+                  onClick={() => setVersionMenuOpen((v) => !v)}
+                  className="inline-flex items-center gap-1 px-2 py-1 rounded-full border border-black/[0.07] bg-white/80 text-[11px] font-mono text-zinc-600 hover:bg-white transition"
+                >
+                  <History className="w-3 h-3 text-zinc-400" />
+                  v{activeSnapshot?.version ?? 1}
+                  <ChevronDown className="w-3 h-3 text-zinc-400" />
+                </button>
+              </Tooltip>
 
               {versionMenuOpen && (
                 <>
@@ -629,47 +632,51 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
 
         {/* Right Actions */}
         <div className="flex items-center gap-1.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/[0.07] bg-white/80 text-xs text-zinc-600 hover:bg-white transition"
-            title="模型与 API 设置"
-          >
-            <Settings className="w-3.5 h-3.5" />
-            <span className="hidden md:inline font-mono text-[11px]">
-              {preferredModel === 'gemini-3.1-pro-preview' ? '3.1 Pro' : '3.5 Flash'}
-            </span>
-          </button>
+          <Tooltip content="模型与 API 设置" subtext="切换 Gemini 3.1 Pro / 3.5 Flash 或配置自带 Key" side="bottom">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/[0.07] bg-white/80 text-xs text-zinc-600 hover:bg-white transition"
+            >
+              <Settings className="w-3.5 h-3.5" />
+              <span className="hidden md:inline font-mono text-[11px]">
+                {preferredModel === 'gemini-3.1-pro-preview' ? '3.1 Pro' : '3.5 Flash'}
+              </span>
+            </button>
+          </Tooltip>
 
           {activeSnapshot && (
-            <a
-              href={`/api/projects/${project.id}/export?snapshotId=${activeSnapshot.id}`}
-              className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/[0.07] bg-white/80 text-xs font-medium text-zinc-700 hover:bg-white transition"
-              title="导出 Vite ZIP"
-            >
-              <Download className="w-3.5 h-3.5" />
-              <span>ZIP</span>
-            </a>
+            <Tooltip content="导出独立工程 ZIP" subtext="包含完整 Vite + React 配置，下载即可本地运行或部署" side="bottom">
+              <a
+                href={`/api/projects/${project.id}/export?snapshotId=${activeSnapshot.id}`}
+                className="hidden sm:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-full border border-black/[0.07] bg-white/80 text-xs font-medium text-zinc-700 hover:bg-white transition"
+              >
+                <Download className="w-3.5 h-3.5" />
+                <span>ZIP</span>
+              </a>
+            </Tooltip>
           )}
 
-          <button
-            type="button"
-            disabled={!activeSnapshot}
-            onClick={() => setPublishOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1d1d1f] text-white text-xs font-medium hover:bg-zinc-800 transition active:scale-[0.98] disabled:opacity-40"
-          >
-            <span
-              className={`w-1.5 h-1.5 rounded-full ${
-                isPublished
-                  ? hasUnpublished
-                    ? 'bg-amber-400'
-                    : 'bg-emerald-400'
-                  : 'bg-zinc-400'
-              }`}
-            />
-            <Globe className="w-3.5 h-3.5" />
-            <span>{isPublished ? (hasUnpublished ? '更新发布' : '已发布') : '发布'}</span>
-          </button>
+          <Tooltip content="原子发布独立链接" subtext="上线为纯净公网页面 /s/[slug]，与开发态版本隔离" side="bottom">
+            <button
+              type="button"
+              disabled={!activeSnapshot}
+              onClick={() => setPublishOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full bg-[#1d1d1f] text-white text-xs font-medium hover:bg-zinc-800 transition active:scale-[0.98] disabled:opacity-40"
+            >
+              <span
+                className={`w-1.5 h-1.5 rounded-full ${
+                  isPublished
+                    ? hasUnpublished
+                      ? 'bg-amber-400'
+                      : 'bg-emerald-400'
+                    : 'bg-zinc-400'
+                }`}
+              />
+              <Globe className="w-3.5 h-3.5" />
+              <span>{isPublished ? (hasUnpublished ? '更新发布' : '已发布') : '发布'}</span>
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -677,7 +684,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         {/* LEFT PANE: Observable SOP Pipeline + Multi-Agent Stream */}
         <aside className="w-full lg:w-[400px] xl:w-[436px] h-[44vh] lg:h-full border-b lg:border-b-0 lg:border-r border-black/[0.06] bg-[#f5f5f7] flex flex-col min-h-0 shrink-0">
-          {/* Persistent Multi-Agent SOP Pipeline Strip */}
+          {/* Persistent Interactive Multi-Agent SOP Pipeline Strip */}
           <AgentPipelineBar
             isStreaming={isStreaming}
             activeAgent={live.activeAgent}
@@ -685,6 +692,36 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
             messages={messages}
             hasSnapshot={snapshots.length > 0}
             hasActiveError={hasActiveError}
+            onQuickAskMike={() => {
+              setMode('team');
+              setInput('请帮我解释当前应用的代码结构以及数据是如何持久化存储的？');
+              inputRef.current?.focus();
+            }}
+            onFocusEmmaPlan={() => {
+              const planEl = document.querySelector('[data-emma-plan]');
+              if (planEl) {
+                planEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+              } else {
+                setMode('team');
+                setRequireApproval(true);
+                inputRef.current?.focus();
+              }
+            }}
+            onOpenAlexCode={() => {
+              setActiveTab((prev) => (prev === 'code' ? 'preview' : 'code'));
+            }}
+            onRunQaCheck={() => {
+              setActiveTab('preview');
+            }}
+            onActivateVisualEdit={() => {
+              setActiveTab('preview');
+              setInspectMode(true);
+            }}
+            onTogglePlanApproval={() => {
+              setMode('team');
+              setRequireApproval(true);
+              inputRef.current?.focus();
+            }}
           />
 
           {/* Chat Timeline */}
@@ -727,15 +764,16 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
               // Emma Plan Card
               if (msg.agentName === 'Emma' && msg.metadata?.plan) {
                 return (
-                  <PlanCard
-                    key={msg.id}
-                    messageId={msg.id}
-                    plan={msg.metadata.plan}
-                    status={msg.status}
-                    disabled={isStreaming}
-                    onApprove={handleApprovePlan}
-                    onCancel={handleCancelPlan}
-                  />
+                  <div key={msg.id} data-emma-plan="true">
+                    <PlanCard
+                      messageId={msg.id}
+                      plan={msg.metadata.plan}
+                      status={msg.status}
+                      disabled={isStreaming}
+                      onApprove={handleApprovePlan}
+                      onCancel={handleCancelPlan}
+                    />
+                  </div>
                 );
               }
 
@@ -1048,42 +1086,48 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
 
             <div className="flex items-center justify-between gap-2 text-[11px]">
               <div className="inline-flex rounded-full bg-zinc-200/65 p-0.5">
-                <button
-                  type="button"
-                  onClick={() => setMode('team')}
-                  className={`px-2.5 py-0.5 rounded-full font-medium transition ${
-                    mode === 'team' ? 'bg-white text-[#1d1d1f] shadow-2xs' : 'text-zinc-500'
-                  }`}
-                >
-                  Team
-                </button>
-                <button
-                  type="button"
-                  onClick={() => setMode('fast')}
-                  className={`px-2.5 py-0.5 rounded-full font-medium transition ${
-                    mode === 'fast' ? 'bg-white text-[#1d1d1f] shadow-2xs' : 'text-zinc-500'
-                  }`}
-                >
-                  Fast
-                </button>
+                <Tooltip content="多智能体模式" subtext="自动路由纯问答、蓝图规划与增量编码" side="top">
+                  <button
+                    type="button"
+                    onClick={() => setMode('team')}
+                    className={`px-2.5 py-0.5 rounded-full font-medium transition ${
+                      mode === 'team' ? 'bg-white text-[#1d1d1f] shadow-2xs' : 'text-zinc-500'
+                    }`}
+                  >
+                    Team
+                  </button>
+                </Tooltip>
+                <Tooltip content="极速修改模式" subtext="跳过路由与规划，直达 Alex 修改代码" side="top">
+                  <button
+                    type="button"
+                    onClick={() => setMode('fast')}
+                    className={`px-2.5 py-0.5 rounded-full font-medium transition ${
+                      mode === 'fast' ? 'bg-white text-[#1d1d1f] shadow-2xs' : 'text-zinc-500'
+                    }`}
+                  >
+                    Fast
+                  </button>
+                </Tooltip>
               </div>
 
-              <button
-                type="button"
-                onClick={() => setRequireApproval((v) => !v)}
-                className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border transition ${
-                  requireApproval
-                    ? 'bg-amber-50 border-amber-300 text-amber-800 font-medium'
-                    : 'border-transparent text-zinc-500 hover:text-zinc-800'
-                }`}
-              >
-                <span
-                  className={`w-1.5 h-1.5 rounded-full ${
-                    requireApproval ? 'bg-amber-500' : 'bg-zinc-300'
+              <Tooltip content="人工确认规划" subtext="开启后新建应用前可先勾选调整 Emma 的功能清单" side="top">
+                <button
+                  type="button"
+                  onClick={() => setRequireApproval((v) => !v)}
+                  className={`inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full border transition ${
+                    requireApproval
+                      ? 'bg-amber-50 border-amber-300 text-amber-800 font-medium'
+                      : 'border-transparent text-zinc-500 hover:text-zinc-800'
                   }`}
-                />
-                审阅规划
-              </button>
+                >
+                  <span
+                    className={`w-1.5 h-1.5 rounded-full ${
+                      requireApproval ? 'bg-amber-500' : 'bg-zinc-300'
+                    }`}
+                  />
+                  审阅规划
+                </button>
+              </Tooltip>
             </div>
           </form>
         </aside>
@@ -1093,46 +1137,52 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
           {/* Apple Segmented Workbench Tabs */}
           <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/[0.06] bg-white/90 shrink-0">
             <div className="inline-flex items-center p-0.5 rounded-full bg-zinc-200/65">
-              <button
-                type="button"
-                onClick={() => setActiveTab('preview')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                  activeTab === 'preview'
-                    ? 'bg-white text-[#1d1d1f] shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <Eye className="w-3.5 h-3.5" />
-                Preview
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('code')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                  activeTab === 'code'
-                    ? 'bg-white text-[#1d1d1f] shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <Code2 className="w-3.5 h-3.5" />
-                Code
-                {activeFiles.length > 0 && (
-                  <span className="text-[10px] font-mono text-zinc-400">{activeFiles.length}</span>
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={() => setActiveTab('db')}
-                className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                  activeTab === 'db'
-                    ? 'bg-white text-[#1d1d1f] shadow-xs'
-                    : 'text-zinc-500 hover:text-zinc-900'
-                }`}
-              >
-                <Database className="w-3.5 h-3.5" />
-                Cloud DB
-                <span className="text-[10px] font-mono text-[#0071e3]">{dbCount}</span>
-              </button>
+              <Tooltip content="实时交互预览" subtext="零 CDN 沙箱渲染，支持点选局部编辑" side="bottom">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('preview')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                    activeTab === 'preview'
+                      ? 'bg-white text-[#1d1d1f] shadow-xs'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Eye className="w-3.5 h-3.5" />
+                  Preview
+                </button>
+              </Tooltip>
+              <Tooltip content="多文件源码编辑" subtext="查看 Alex 生成的文件树，支持手改保存热预览" side="bottom">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('code')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                    activeTab === 'code'
+                      ? 'bg-white text-[#1d1d1f] shadow-xs'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Code2 className="w-3.5 h-3.5" />
+                  Code
+                  {activeFiles.length > 0 && (
+                    <span className="text-[10px] font-mono text-zinc-400">{activeFiles.length}</span>
+                  )}
+                </button>
+              </Tooltip>
+              <Tooltip content="内置云数据库（Neon Postgres）" subtext="实时查看与管理生成应用写入的持久化数据" side="bottom">
+                <button
+                  type="button"
+                  onClick={() => setActiveTab('db')}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                    activeTab === 'db'
+                      ? 'bg-white text-[#1d1d1f] shadow-xs'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <Database className="w-3.5 h-3.5" />
+                  Cloud DB
+                  <span className="text-[10px] font-mono text-[#0071e3]">{dbCount}</span>
+                </button>
+              </Tooltip>
             </div>
 
             {activeSnapshot && snapshots[0] && activeSnapshot.id !== snapshots[0].id && (

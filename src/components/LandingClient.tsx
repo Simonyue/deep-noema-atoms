@@ -17,6 +17,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import { SettingsModal } from './SettingsModal';
+import { Tooltip } from './Tooltip';
 import { getOrCreateWorkspaceId, getStoredModel } from '@/lib/workspace-client';
 import { formatRelativeTime } from '@/lib/utils';
 import type { ProjectDTO } from '@/lib/types';
@@ -162,14 +163,16 @@ export function LandingClient() {
             <span className="text-[14px] font-semibold tracking-tight">DeepNoema Atoms</span>
           </div>
 
-          <button
-            type="button"
-            onClick={() => setSettingsOpen(true)}
-            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-black/[0.08] bg-white/80 text-xs font-medium text-zinc-700 hover:bg-white shadow-2xs transition active:scale-[0.98]"
-          >
-            <Settings className="w-3.5 h-3.5 text-zinc-500" />
-            <span>{preferredModel === 'gemini-3.1-pro-preview' ? 'Gemini 3.1 Pro' : 'Gemini 3.5 Flash'}</span>
-          </button>
+          <Tooltip content="切换 Alex 编码模型或配置自带 API Key" side="bottom">
+            <button
+              type="button"
+              onClick={() => setSettingsOpen(true)}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full border border-black/[0.08] bg-white/80 text-xs font-medium text-zinc-700 hover:bg-white shadow-2xs transition active:scale-[0.98]"
+            >
+              <Settings className="w-3.5 h-3.5 text-zinc-500" />
+              <span>{preferredModel === 'gemini-3.1-pro-preview' ? 'Gemini 3.1 Pro' : 'Gemini 3.5 Flash'}</span>
+            </button>
+          </Tooltip>
         </div>
       </header>
 
@@ -216,47 +219,57 @@ export function LandingClient() {
                 <div className="flex items-center gap-2.5">
                   {/* Apple Segmented Control */}
                   <div className="inline-flex rounded-full bg-zinc-200/65 p-0.5 text-xs">
-                    <button
-                      type="button"
-                      onClick={() => setMode('team')}
-                      className={`px-3 py-1 rounded-full font-medium transition-all ${
-                        mode === 'team'
-                          ? 'bg-white text-[#1d1d1f] shadow-xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      Team
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => setMode('fast')}
-                      className={`px-3 py-1 rounded-full font-medium transition-all ${
-                        mode === 'fast'
-                          ? 'bg-white text-[#1d1d1f] shadow-xs'
-                          : 'text-zinc-500 hover:text-zinc-800'
-                      }`}
-                    >
-                      Fast
-                    </button>
+                    <Tooltip content="多智能体协作" subtext="Mike 路由 → Emma 规划蓝图 → Alex 编码" side="top">
+                      <button
+                        type="button"
+                        onClick={() => setMode('team')}
+                        className={`px-3 py-1 rounded-full font-medium transition-all ${
+                          mode === 'team'
+                            ? 'bg-white text-[#1d1d1f] shadow-xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        Team
+                      </button>
+                    </Tooltip>
+                    <Tooltip content="极速单步模式" subtext="跳过规划卡片，直接交给 Alex 快速出码" side="top">
+                      <button
+                        type="button"
+                        onClick={() => setMode('fast')}
+                        className={`px-3 py-1 rounded-full font-medium transition-all ${
+                          mode === 'fast'
+                            ? 'bg-white text-[#1d1d1f] shadow-xs'
+                            : 'text-zinc-500 hover:text-zinc-800'
+                        }`}
+                      >
+                        Fast
+                      </button>
+                    </Tooltip>
                   </div>
 
                   {mode === 'team' && (
-                    <button
-                      type="button"
-                      onClick={() => setRequireApproval((v) => !v)}
-                      className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
-                        requireApproval
-                          ? 'bg-amber-50 border-amber-300/80 text-amber-800'
-                          : 'bg-transparent border-black/[0.08] text-zinc-500 hover:text-zinc-800'
-                      }`}
+                    <Tooltip
+                      content="人工确认规划门禁"
+                      subtext="开启后 Emma 出完功能清单会暂停，确认勾选后再构建"
+                      side="top"
                     >
-                      <span
-                        className={`w-1.5 h-1.5 rounded-full ${
-                          requireApproval ? 'bg-amber-500' : 'bg-zinc-300'
+                      <button
+                        type="button"
+                        onClick={() => setRequireApproval((v) => !v)}
+                        className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border transition-all ${
+                          requireApproval
+                            ? 'bg-amber-50 border-amber-300/80 text-amber-800'
+                            : 'bg-transparent border-black/[0.08] text-zinc-500 hover:text-zinc-800'
                         }`}
-                      />
-                      审阅规划
-                    </button>
+                      >
+                        <span
+                          className={`w-1.5 h-1.5 rounded-full ${
+                            requireApproval ? 'bg-amber-500' : 'bg-zinc-300'
+                          }`}
+                        />
+                        审阅规划
+                      </button>
+                    </Tooltip>
                   )}
                 </div>
 
@@ -348,19 +361,21 @@ export function LandingClient() {
                       打开工作台
                       <ArrowUpRight className="w-3.5 h-3.5" />
                     </Link>
-                    <button
-                      type="button"
-                      disabled={cloningId === p.id}
-                      onClick={() => handleClone(p.id)}
-                      className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100/90 hover:bg-zinc-200/70 text-xs font-medium text-zinc-700 transition active:scale-[0.98] disabled:opacity-50"
-                    >
-                      {cloningId === p.id ? (
-                        <Loader2 className="w-3 h-3 animate-spin" />
-                      ) : (
-                        <Copy className="w-3 h-3" />
-                      )}
-                      克隆副本
-                    </button>
+                    <Tooltip content="克隆到我的工作区" subtext="连同代码和云端示例数据一起复制，自由改造" side="top">
+                      <button
+                        type="button"
+                        disabled={cloningId === p.id}
+                        onClick={() => handleClone(p.id)}
+                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-zinc-100/90 hover:bg-zinc-200/70 text-xs font-medium text-zinc-700 transition active:scale-[0.98] disabled:opacity-50"
+                      >
+                        {cloningId === p.id ? (
+                          <Loader2 className="w-3 h-3 animate-spin" />
+                        ) : (
+                          <Copy className="w-3 h-3" />
+                        )}
+                        克隆副本
+                      </button>
+                    </Tooltip>
                   </div>
                 </div>
               ))}
