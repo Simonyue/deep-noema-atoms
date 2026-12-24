@@ -181,10 +181,16 @@ export function LandingClient() {
         {/* Hero */}
         <section className="space-y-7">
           <div className="text-center space-y-3">
-            <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-black/[0.06] shadow-2xs text-xs text-zinc-600">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3]" />
-              <span>Mike · Emma · Alex · QA</span>
-            </div>
+            <Tooltip
+              content="4 角色 Multi-Agent 研发团队"
+              subtext="Mike 路由 · Emma 规划 · Alex 编码 · QA 沙箱校验"
+              side="bottom"
+            >
+              <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/80 border border-black/[0.06] shadow-2xs text-xs text-zinc-600 cursor-default">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3]" />
+                <span>Mike · Emma · Alex · QA</span>
+              </div>
+            </Tooltip>
             <h1 className="text-4xl sm:text-5xl font-semibold tracking-[-0.03em] text-[#1d1d1f]">
               用想法，直接构建应用
             </h1>
