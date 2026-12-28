@@ -74,11 +74,11 @@ You MUST strictly respect the user's storage requirement:
 
 #### Case A: Browser Local Storage (\`window.localStorage\`) — DEFAULT & MANDATORY whenever user requests local storage!
 - Whenever the user asks for **浏览器本地存储 / localStorage / 本地保存 / 本地持久化 / 前端存储**, OR whenever the user builds a personal app (e.g., 任务清单, 待办事项, 笔记, 番茄钟, 个人记账, 习惯打卡) without explicitly requesting a cloud database:
-  - **MUST persist all app data in \`window.localStorage\`** using a clear, stable key (e.g. \`"atoms_app_tasks_v1"\`).
+  - **MUST persist all app data in \`window.localStorage\`** using a clear, project-isolated key that includes the exact \`projectId\` provided below (e.g. \`"atoms_tasks_<projectId>"\`) so multiple apps built on the same domain never collide.
   - **CRITICAL REACT BUG PREVENTION**: ALWAYS read from \`localStorage\` inside a **lazy \`useState(() => ...)\` initializer** (NOT inside \`useEffect\` after initializing \`useState([])\`, which would accidentally overwrite saved \`localStorage\` data with an empty array on reload!).
   - Example pattern:
     \`\`\`ts
-    const STORAGE_KEY = 'atoms_app_tasks_v1';
+    const STORAGE_KEY = 'atoms_tasks_<projectId>';
     const DEFAULT_ITEMS: Task[] = [/* 3 realistic sample items for first-time visit */];
 
     function loadItems(): Task[] {
@@ -159,6 +159,7 @@ export function buildFilesContextBlock(files: ProjectFile[]): string {
 }
 
 export function buildAlexUserPrompt(params: {
+  projectId: string;
   route: 'build' | 'edit' | 'visual_edit' | 'fix_error';
   userPrompt: string;
   files: ProjectFile[];
@@ -169,7 +170,10 @@ export function buildAlexUserPrompt(params: {
 }): string {
   const parts: string[] = [];
 
-  parts.push(`## 本轮执行通道: ${params.route}`);
+  parts.push(
+    `## 本轮执行通道: ${params.route}\n` +
+      `- 当前项目隔离 ID (projectId): \`${params.projectId}\`（使用 \`window.localStorage\` 时，key 必须包含 \`${params.projectId}\`，如 \`atoms_tasks_${params.projectId}\`，避免同域名多项目数据串台）`
+  );
 
   if (params.historySummary) {
     parts.push(`## 最近对话摘要\n${params.historySummary}`);

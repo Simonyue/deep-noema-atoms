@@ -93,6 +93,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
   const [messages, setMessages] = useState<MessageDTO[]>([]);
   const [storageCount, setStorageCount] = useState(0);
   const [storageRefreshSignal, setStorageRefreshSignal] = useState(0);
+  const [previewReloadSignal, setPreviewReloadSignal] = useState(0);
 
   // Backend Sandbox Build State
   const [isBuildingSandbox, setIsBuildingSandbox] = useState(false);
@@ -1356,6 +1357,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 onStorageMutated={() => setStorageRefreshSignal((n) => n + 1)}
                 onOpenTerminal={() => setActiveTab('terminal')}
                 onErrorStateChange={setHasActiveError}
+                externalReloadSignal={previewReloadSignal}
               />
             </div>
 
@@ -1385,6 +1387,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 projectId={project.id}
                 refreshSignal={storageRefreshSignal}
                 onCountChange={setStorageCount}
+                onDataMutated={() => setPreviewReloadSignal((n) => n + 1)}
               />
             )}
           </div>

@@ -8,6 +8,7 @@ interface StoragePanelProps {
   projectId: string;
   refreshSignal: number;
   onCountChange?: (total: number) => void;
+  onDataMutated?: () => void;
 }
 
 interface LocalStorageEntry {
@@ -19,7 +20,7 @@ interface LocalStorageEntry {
 
 const STUDIO_INTERNAL_PREFIX = 'atoms_studio_';
 
-function readAppLocalStorage(): LocalStorageEntry[] {
+function readAppLocalStorage(projectId: string): LocalStorageEntry[] {
   if (typeof window === 'undefined') return [];
   const entries: LocalStorageEntry[] = [];
   for (let i = 0; i < window.localStorage.length; i++) {
@@ -41,10 +42,15 @@ function readAppLocalStorage(): LocalStorageEntry[] {
     }
     entries.push({ key, rawValue, parsedPreview, itemCount });
   }
-  return entries.sort((a, b) => a.key.localeCompare(b.key));
+  return entries.sort((a, b) => {
+    const aMine = a.key.includes(projectId) ? 0 : 1;
+    const bMine = b.key.includes(projectId) ? 0 : 1;
+    if (aMine !== bMine) return aMine - bMine;
+    return a.key.localeCompare(b.key);
+  });
 }
 
-export function StoragePanel({ projectId, refreshSignal, onCountChange }: StoragePanelProps) {
+export function StoragePanel({ projectId, refreshSignal, onCountChange, onDataMutated }: StoragePanelProps) {
   const [subTab, setSubTab] = useState<'local' | 'cloud'>('local');
   const [localEntries, setLocalEntries] = useState<LocalStorageEntry[]>([]);
   const [collections, setCollections] = useState<Record<string, AppRecordDTO[]>>({});
@@ -55,7 +61,7 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
 
   const fetchAll = useCallback(async () => {
     setLoading(true);
-    const local = readAppLocalStorage();
+    const local = readAppLocalStorage(projectId);
     setLocalEntries(local);
 
     try {
@@ -92,6 +98,7 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
   const handleDeleteLocalKey = (key: string) => {
     window.localStorage.removeItem(key);
     fetchAll();
+    onDataMutated?.();
   };
 
   const handleClearAppLocalStorage = () => {
@@ -99,6 +106,7 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
       window.localStorage.removeItem(entry.key);
     }
     fetchAll();
+    onDataMutated?.();
   };
 
   const handleDeleteRow = async (col: string, id: string) => {
@@ -108,6 +116,7 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
         method: 'DELETE',
       });
       await fetchAll();
+      onDataMutated?.();
     } finally {
       setBusyId(null);
     }
@@ -120,6 +129,7 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
         method: 'DELETE',
       });
       await fetchAll();
+      onDataMutated?.();
     } finally {
       setBusyId(null);
     }
@@ -230,6 +240,11 @@ export function StoragePanel({ projectId, refreshSignal, onCountChange }: Storag
                     <span className="font-mono text-xs font-semibold text-[#1d1d1f] truncate">
                       {entry.key}
                     </span>
+                    {entry.key.includes(projectId) && (
+                      <span className="px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200/70 text-[10px] font-medium shrink-0">
+                        当前项目
+                      </span>
+                    )}
                     {entry.itemCount !== undefined && (
                       <span className="px-2 py-0.5 rounded-full bg-[#0071e3]/10 text-[#0071e3] text-[10px] font-mono">
                         {entry.itemCount} items

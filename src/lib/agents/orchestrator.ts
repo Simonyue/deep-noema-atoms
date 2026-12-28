@@ -369,6 +369,7 @@ export async function runWorkflow(input: RunWorkflowInput): Promise<void> {
 
   const historySummary = buildCompactHistory(existingMessages);
   const alexUserPrompt = buildAlexUserPrompt({
+    projectId,
     route,
     userPrompt: prompt,
     files: currentFiles,

@@ -42,6 +42,7 @@ interface SandboxPreviewProps {
   onStorageMutated: () => void;
   onOpenTerminal: () => void;
   onErrorStateChange?: (hasError: boolean) => void;
+  externalReloadSignal?: number;
 }
 
 type ViewportMode = 'desktop' | 'tablet' | 'mobile';
@@ -64,6 +65,7 @@ export function SandboxPreview({
   onStorageMutated,
   onOpenTerminal,
   onErrorStateChange,
+  externalReloadSignal = 0,
 }: SandboxPreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const [viewport, setViewport] = useState<ViewportMode>('desktop');
@@ -167,7 +169,7 @@ export function SandboxPreview({
   };
 
   const renderUrl = snapshotId
-    ? `/api/sandbox/${encodeURIComponent(projectId)}/render?snapshotId=${encodeURIComponent(snapshotId)}&inspect=1&b=${encodeURIComponent(sandboxMeta?.builtAt || '0')}&r=${reloadNonce}`
+    ? `/api/sandbox/${encodeURIComponent(projectId)}/render?snapshotId=${encodeURIComponent(snapshotId)}&inspect=1&b=${encodeURIComponent(sandboxMeta?.builtAt || '0')}&r=${reloadNonce}-${externalReloadSignal}`
     : null;
 
   const viewportWidthClass =
