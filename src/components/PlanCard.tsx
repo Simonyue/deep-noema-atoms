@@ -1,7 +1,7 @@
 'use client';
 
 import React, { useState } from 'react';
-import { CheckCircle2, Clock, Database, FileCode2, Play, XCircle } from 'lucide-react';
+import { CheckCircle2, Clock, Database, FileCode2, HardDrive, Play, XCircle } from 'lucide-react';
 import type { MessageStatus, ProductPlan } from '@/lib/types';
 
 interface PlanCardProps {
@@ -83,9 +83,15 @@ export function PlanCard({
           ))}
         </div>
 
-        {/* Cloud DB & Files pills */}
-        {(plan.collections.length > 0 || plan.plannedFiles.length > 0) && (
+        {/* Storage & Files pills */}
+        {(plan.storageMode === 'localStorage' || plan.collections.length > 0 || plan.plannedFiles.length > 0) && (
           <div className="flex flex-wrap items-center gap-1.5 pt-2 border-t border-black/[0.05]">
+            {plan.storageMode === 'localStorage' && plan.collections.length === 0 && (
+              <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-emerald-50 text-emerald-700 text-[11px] font-mono">
+                <HardDrive className="w-3 h-3" />
+                localStorage
+              </span>
+            )}
             {plan.collections.map((c) => (
               <span
                 key={c.name}

@@ -25,25 +25,25 @@ import type { SupportedModel } from '@/lib/llm/provider';
 
 const QUICK_TEMPLATES = [
   {
-    title: '团队任务看板',
-    badge: 'Cloud DB',
+    title: '任务清单应用',
+    badge: 'localStorage',
     icon: Kanban,
     prompt:
-      '帮我做一个 Apple 极简风格的团队任务看板（SprintFlow），支持待办/进行中/已完成三列流转、新建任务（标题、优先级、负责人）、按优先级筛选与搜索，所有任务通过 window.atomsDB 持久化到云端 tasks 集合。',
+      '帮我做一个 Apple 极简风格的任务清单应用，支持新建任务、编辑内容、勾选完成、优先级标签、按状态筛选和搜索，所有任务数据必须使用浏览器本地存储（localStorage）持久化，刷新页面后自动恢复并可继续修改。',
   },
   {
     title: '记账与预算仪表盘',
-    badge: 'Recharts + DB',
+    badge: 'Recharts + 本地存储',
     icon: BarChart3,
     prompt:
-      '做一个 Apple 极简风格的个人记账与预算仪表盘，顶部展示本月总支出/剩余预算/笔数统计卡，包含 Recharts 分类支出柱状图、新增支出表单和明细列表，数据通过 window.atomsDB 持久化到 expenses 集合。',
+      '做一个 Apple 极简风格的个人记账与预算仪表盘，顶部展示本月总支出/剩余预算/笔数统计卡，包含 Recharts 分类支出柱状图、新增支出表单和明细列表，数据使用浏览器本地存储（localStorage）持久化保存。',
   },
   {
     title: '产品发布页 + 候补表',
-    badge: '表单落库',
+    badge: 'Cloud DB',
     icon: Rocket,
     prompt:
-      '为一款下一代 AI 工具打造 Apple 风格产品发布落地页：极简 Hero、核心特性 Bento 网格、定价卡片，以及真实的“抢先体验候补名单”表单（提交后通过 window.atomsDB 写入 waitlist 集合并实时显示加入人数）。',
+      '为一款下一代 AI 工具打造 Apple 风格产品发布落地页：极简 Hero、核心特性 Bento 网格、定价卡片，以及真实的“抢先体验候补名单”表单（提交后使用云数据库 window.atomsDB 写入 waitlist 集合并实时显示加入人数）。',
   },
 ];
 

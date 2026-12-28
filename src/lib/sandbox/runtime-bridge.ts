@@ -61,6 +61,31 @@ export function buildRuntimeBridgeScript(projectId: string, interactiveInspector
     }
   };
 
+  // ==================== 1b. Monitor Browser localStorage Writes ====================
+  try {
+    var origSetItem = Storage.prototype.setItem;
+    var origRemoveItem = Storage.prototype.removeItem;
+    var origClear = Storage.prototype.clear;
+    Storage.prototype.setItem = function(k, v) {
+      origSetItem.call(this, k, v);
+      if (this === window.localStorage) {
+        postToParent({ type: 'STORAGE_MUTATED', kind: 'localStorage', key: String(k) });
+      }
+    };
+    Storage.prototype.removeItem = function(k) {
+      origRemoveItem.call(this, k);
+      if (this === window.localStorage) {
+        postToParent({ type: 'STORAGE_MUTATED', kind: 'localStorage', key: String(k) });
+      }
+    };
+    Storage.prototype.clear = function() {
+      origClear.call(this);
+      if (this === window.localStorage) {
+        postToParent({ type: 'STORAGE_MUTATED', kind: 'localStorage' });
+      }
+    };
+  } catch (e) {}
+
   // ==================== 2. QA Runtime Error Trap ====================
   window.__ATOMS_REPORT_ERROR__ = function(err, phase) {
     var message = (err && err.message) ? String(err.message) : String(err || 'Unknown runtime error');

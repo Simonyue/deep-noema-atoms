@@ -289,13 +289,18 @@ export async function runWorkflow(input: RunWorkflowInput): Promise<void> {
           appName: parsedPlan.appName || projectRow.title || 'Atoms App',
           summary: parsedPlan.summary || prompt.slice(0, 80),
           designStyle: parsedPlan.designStyle || '极简现代浅色工作台风格，高对比度卡片层级',
+          storageMode: parsedPlan.storageMode || (Array.isArray(parsedPlan.collections) && parsedPlan.collections.length > 0 ? 'cloudDB' : 'localStorage'),
           features: parsedPlan.features.map((f, idx) => ({
             id: f.id || `f${idx + 1}`,
             title: f.title || `核心功能 ${idx + 1}`,
             description: f.description || '',
             enabled: f.enabled !== false,
           })),
-          collections: Array.isArray(parsedPlan.collections) ? parsedPlan.collections : [],
+          collections: parsedPlan.storageMode === 'localStorage'
+            ? []
+            : Array.isArray(parsedPlan.collections)
+              ? parsedPlan.collections
+              : [],
           plannedFiles:
             Array.isArray(parsedPlan.plannedFiles) && parsedPlan.plannedFiles.length > 0
               ? parsedPlan.plannedFiles

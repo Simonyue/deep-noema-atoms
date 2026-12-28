@@ -20,12 +20,14 @@ import {
   Settings,
   Sparkles,
   Square,
+  Terminal as TerminalIcon,
   X,
 } from 'lucide-react';
 import { AgentPipelineBar } from './AgentPipelineBar';
 import { SandboxPreview } from './SandboxPreview';
 import { CodeWorkbench } from './CodeWorkbench';
-import { CloudDbPanel } from './CloudDbPanel';
+import { SandboxTerminalPanel } from './SandboxTerminalPanel';
+import { StoragePanel } from './StoragePanel';
 import { PlanCard } from './PlanCard';
 import { PublishModal } from './PublishModal';
 import { SettingsModal } from './SettingsModal';
@@ -89,11 +91,16 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
   const [snapshots, setSnapshots] = useState<SnapshotDTO[]>([]);
   const [activeSnapshotId, setActiveSnapshotId] = useState<string | null>(null);
   const [messages, setMessages] = useState<MessageDTO[]>([]);
-  const [dbCount, setDbCount] = useState(0);
-  const [dbRefreshSignal, setDbRefreshSignal] = useState(0);
+  const [storageCount, setStorageCount] = useState(0);
+  const [storageRefreshSignal, setStorageRefreshSignal] = useState(0);
+
+  // Backend Sandbox Build State
+  const [isBuildingSandbox, setIsBuildingSandbox] = useState(false);
+  const [liveBuildLogs, setLiveBuildLogs] = useState<string[]>([]);
+  const [sandboxBuildError, setSandboxBuildError] = useState<SandboxErrorContext | null>(null);
 
   // Workbench UI state
-  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'db'>('preview');
+  const [activeTab, setActiveTab] = useState<'preview' | 'code' | 'terminal' | 'storage'>('preview');
   const [inspectMode, setInspectMode] = useState(false);
   const [selectedElement, setSelectedElement] = useState<SelectedElementContext | null>(null);
   const [hasActiveError, setHasActiveError] = useState(false);
@@ -137,7 +144,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
       setActiveSnapshotId(json.snapshots?.[0]?.id ?? null);
       setMessages(json.messages || []);
       const counts: Record<string, number> = json.collectionCounts || {};
-      setDbCount(Object.values(counts).reduce((a, b) => a + b, 0));
+      setStorageCount(Object.values(counts).reduce((a, b) => a + b, 0));
     } catch (err) {
       setLoadError(err instanceof Error ? err.message : '网络异常');
     } finally {
@@ -157,6 +164,83 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
     snapshots.find((s) => s.id === activeSnapshotId) || snapshots[0] || null;
   const activeFiles: ProjectFile[] = activeSnapshot?.files ?? [];
 
+  /**
+   * Triggers a real backend Firecracker/Vite sandbox build for the given snapshot
+   * and streams real terminal logs via SSE.
+   */
+  const runBackendSandboxBuild = useCallback(
+    async (targetSnapshotId: string) => {
+      setIsBuildingSandbox(true);
+      setLiveBuildLogs([]);
+      setSandboxBuildError(null);
+
+      try {
+        const res = await fetch(`/api/projects/${projectId}/sandbox/build`, {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ snapshotId: targetSnapshotId }),
+        });
+
+        if (!res.ok || !res.body) {
+          const errJson = await res.json().catch(() => ({}));
+          setSandboxBuildError({
+            phase: 'compile',
+            message: errJson.error || `后端沙箱构建请求失败 (${res.status})`,
+          });
+          return;
+        }
+
+        const reader = res.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = '';
+
+        while (true) {
+          const { done, value } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+
+          const chunks = buffer.split('\n\n');
+          buffer = chunks.pop() || '';
+
+          for (const raw of chunks) {
+            const line = raw.trim();
+            if (!line.startsWith('data:')) continue;
+            try {
+              const evt = JSON.parse(line.slice(5).trim());
+              if (evt.type === 'sandbox_log' && evt.line) {
+                setLiveBuildLogs((prev) => [...prev, String(evt.line)]);
+              } else if (evt.type === 'sandbox_built' && evt.snapshot) {
+                setSnapshots((prev) =>
+                  prev.map((s) => (s.id === evt.snapshot.id ? evt.snapshot : s))
+                );
+                setSandboxBuildError(null);
+              } else if (evt.type === 'sandbox_error') {
+                if (evt.snapshot) {
+                  setSnapshots((prev) =>
+                    prev.map((s) => (s.id === evt.snapshot.id ? evt.snapshot : s))
+                  );
+                }
+                if (evt.error) {
+                  setSandboxBuildError(evt.error as SandboxErrorContext);
+                }
+              }
+            } catch {
+              // ignore malformed SSE chunk
+            }
+          }
+        }
+      } catch (err) {
+        setSandboxBuildError({
+          phase: 'compile',
+          message: err instanceof Error ? err.message : '后端沙箱连接失败',
+        });
+      } finally {
+        setIsBuildingSandbox(false);
+      }
+    },
+    [projectId]
+  );
+
   const sendWorkflowRequest = useCallback(
     async (payload: {
       prompt: string;
@@ -171,6 +255,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
       if (!trimmed && !payload.approvedPlan) return;
 
       setStreamError('');
+      setSandboxBuildError(null);
       setIsStreaming(true);
       setLive(INITIAL_LIVE);
 
@@ -213,6 +298,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
 
       const customKey = getStoredCustomApiKey();
       const modelToUse = getStoredModel();
+      let newSnapshotToBuild: string | null = null;
 
       try {
         const res = await fetch(`/api/projects/${projectId}/chat`, {
@@ -319,7 +405,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 ...prev,
                 dbInits: [...prev.dbInits, { collection: evt.collection, count: evt.count }],
               }));
-              setDbRefreshSignal((n) => n + 1);
+              setStorageRefreshSignal((n) => n + 1);
             } else if (evt.type === 'summary_delta') {
               setLive((prev) => ({ ...prev, summaryText: prev.summaryText + evt.text }));
             } else if (evt.type === 'done') {
@@ -327,6 +413,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 setSnapshots((prev) => [evt.snapshot!, ...prev]);
                 setActiveSnapshotId(evt.snapshot.id);
                 setActiveTab('preview');
+                newSnapshotToBuild = evt.snapshot.id;
               }
               if (evt.projectTitle) {
                 setProject((prev) =>
@@ -351,7 +438,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 return next;
               });
               setSelectedElement(null);
-              setDbRefreshSignal((n) => n + 1);
+              setStorageRefreshSignal((n) => n + 1);
             } else if (evt.type === 'error') {
               setStreamError(evt.message);
             }
@@ -368,8 +455,13 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
         setIsStreaming(false);
         setLive(INITIAL_LIVE);
       }
+
+      // Immediately execute real backend sandbox Vite build for the new snapshot
+      if (newSnapshotToBuild) {
+        await runBackendSandboxBuild(newSnapshotToBuild);
+      }
     },
-    [isStreaming, mode, projectId, requireApproval]
+    [isStreaming, mode, projectId, requireApproval, runBackendSandboxBuild]
   );
 
   useEffect(() => {
@@ -458,6 +550,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
       const json = await res.json();
       setSnapshots((prev) => [json.snapshot, ...prev]);
       setActiveSnapshotId(json.snapshot.id);
+      await runBackendSandboxBuild(json.snapshot.id);
     }
   };
 
@@ -474,6 +567,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
         setSnapshots((prev) => [json.snapshot, ...prev]);
         setActiveSnapshotId(json.snapshot.id);
         setVersionMenuOpen(false);
+        await runBackendSandboxBuild(json.snapshot.id);
       }
     } finally {
       setRollingBackId(null);
@@ -684,10 +778,9 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
       <div className="flex-1 flex flex-col lg:flex-row min-h-0">
         {/* LEFT PANE: Observable SOP Pipeline + Multi-Agent Stream */}
         <aside className="w-full lg:w-[400px] xl:w-[436px] h-[44vh] lg:h-full border-b lg:border-b-0 lg:border-r border-black/[0.06] bg-[#f5f5f7] flex flex-col min-h-0 shrink-0">
-          {/* Persistent Interactive Multi-Agent SOP Pipeline Strip */}
           <AgentPipelineBar
-            isStreaming={isStreaming}
-            activeAgent={live.activeAgent}
+            isStreaming={isStreaming || isBuildingSandbox}
+            activeAgent={isBuildingSandbox ? 'QA' : live.activeAgent}
             activeRoute={live.route}
             messages={messages}
             hasSnapshot={snapshots.length > 0}
@@ -711,7 +804,10 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
               setActiveTab((prev) => (prev === 'code' ? 'preview' : 'code'));
             }}
             onRunQaCheck={() => {
-              setActiveTab('preview');
+              setActiveTab('terminal');
+              if (activeSnapshot && !isBuildingSandbox) {
+                runBackendSandboxBuild(activeSnapshot.id);
+              }
             }}
             onActivateVisualEdit={() => {
               setActiveTab('preview');
@@ -761,7 +857,6 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 );
               }
 
-              // Emma Plan Card
               if (msg.agentName === 'Emma' && msg.metadata?.plan) {
                 return (
                   <div key={msg.id} data-emma-plan="true">
@@ -777,7 +872,6 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 );
               }
 
-              // Mike Ask Bubble
               if (msg.agentName === 'Mike') {
                 return (
                   <div
@@ -805,7 +899,6 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 );
               }
 
-              // Alex Engineer Card (with persistent Mike Route Strip!)
               const fileChanges: FileChangeLog[] = msg.metadata?.fileChanges || [];
               const dbInits: DbInitLog[] = msg.metadata?.dbInits || [];
               const suggestions: string[] = msg.metadata?.suggestions || [];
@@ -889,7 +982,7 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                           <button
                             key={d.collection}
                             type="button"
-                            onClick={() => setActiveTab('db')}
+                            onClick={() => setActiveTab('storage')}
                             className="w-full flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-[#0071e3]/[0.06] border border-[#0071e3]/15 text-[11px] font-mono text-[#0071e3] hover:bg-[#0071e3]/10 transition"
                           >
                             <span className="flex items-center gap-1.5">
@@ -995,16 +1088,6 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                       </div>
                     )}
 
-                    {live.dbInits.map((d) => (
-                      <div
-                        key={d.collection}
-                        className="flex items-center justify-between px-2.5 py-1.5 rounded-xl bg-[#0071e3]/[0.07] text-[11px] font-mono text-[#0071e3]"
-                      >
-                        <span>✓ {d.collection}</span>
-                        <span>+{d.count}</span>
-                      </div>
-                    ))}
-
                     {live.summaryText && (
                       <div className="text-xs text-zinc-700 leading-relaxed whitespace-pre-wrap">
                         {live.summaryText}
@@ -1013,6 +1096,28 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                   </div>
                 </div>
               </div>
+            )}
+
+            {/* Live Backend Sandbox Build Progress Pill */}
+            {isBuildingSandbox && (
+              <button
+                type="button"
+                onClick={() => setActiveTab('terminal')}
+                className="w-full text-left rounded-2xl border border-[#0071e3]/25 bg-white p-3 space-y-1.5 shadow-xs hover:border-[#0071e3]/50 transition"
+              >
+                <div className="flex items-center justify-between text-xs font-medium text-[#0071e3]">
+                  <span className="inline-flex items-center gap-2">
+                    <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                    后端 Firecracker 沙箱执行 Vite 构建中...
+                  </span>
+                  <span className="text-[11px] underline">查看终端</span>
+                </div>
+                {liveBuildLogs.length > 0 && (
+                  <div className="text-[11px] font-mono text-zinc-500 truncate">
+                    {liveBuildLogs[liveBuildLogs.length - 1]}
+                  </div>
+                )}
+              </button>
             )}
 
             {streamError && (
@@ -1132,12 +1237,11 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
           </form>
         </aside>
 
-        {/* RIGHT PANE: Preview / Code / Cloud DB */}
+        {/* RIGHT PANE: Preview / Code / Terminal / Storage */}
         <main className="flex-1 flex flex-col min-w-0 min-h-0 bg-white">
-          {/* Apple Segmented Workbench Tabs */}
-          <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/[0.06] bg-white/90 shrink-0">
-            <div className="inline-flex items-center p-0.5 rounded-full bg-zinc-200/65">
-              <Tooltip content="实时交互预览" subtext="零 CDN 沙箱渲染，支持点选局部编辑" side="bottom">
+          <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/[0.06] bg-white/90 shrink-0 overflow-x-auto no-scrollbar">
+            <div className="inline-flex items-center p-0.5 rounded-full bg-zinc-200/65 shrink-0">
+              <Tooltip content="实时交互预览" subtext="加载后端沙箱构建产物，支持原生 localStorage 与点选修改" side="bottom">
                 <button
                   type="button"
                   onClick={() => setActiveTab('preview')}
@@ -1151,7 +1255,8 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                   Preview
                 </button>
               </Tooltip>
-              <Tooltip content="多文件源码编辑" subtext="查看 Alex 生成的文件树，支持手改保存热预览" side="bottom">
+
+              <Tooltip content="多文件源码编辑" subtext="查看源码并支持手改保存触发后端沙箱重新构建" side="bottom">
                 <button
                   type="button"
                   onClick={() => setActiveTab('code')}
@@ -1168,25 +1273,47 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                   )}
                 </button>
               </Tooltip>
-              <Tooltip content="内置云数据库（Neon Postgres）" subtext="实时查看与管理生成应用写入的持久化数据" side="bottom">
+
+              <Tooltip content="后端隔离沙箱终端" subtext="查看 Firecracker 容器构建日志并可直接执行 Shell 命令" side="bottom">
                 <button
                   type="button"
-                  onClick={() => setActiveTab('db')}
+                  onClick={() => setActiveTab('terminal')}
                   className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
-                    activeTab === 'db'
+                    activeTab === 'terminal'
+                      ? 'bg-white text-[#1d1d1f] shadow-xs'
+                      : 'text-zinc-500 hover:text-zinc-900'
+                  }`}
+                >
+                  <TerminalIcon className="w-3.5 h-3.5" />
+                  Terminal
+                  {isBuildingSandbox && (
+                    <span className="w-1.5 h-1.5 rounded-full bg-[#0071e3] animate-pulse" />
+                  )}
+                </button>
+              </Tooltip>
+
+              <Tooltip content="应用数据存储视图" subtext="实时查看浏览器 Local Storage 与云端 Cloud DB 数据" side="bottom">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setActiveTab('storage');
+                    setStorageRefreshSignal((n) => n + 1);
+                  }}
+                  className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all ${
+                    activeTab === 'storage'
                       ? 'bg-white text-[#1d1d1f] shadow-xs'
                       : 'text-zinc-500 hover:text-zinc-900'
                   }`}
                 >
                   <Database className="w-3.5 h-3.5" />
-                  Cloud DB
-                  <span className="text-[10px] font-mono text-[#0071e3]">{dbCount}</span>
+                  Storage
+                  <span className="text-[10px] font-mono text-[#0071e3]">{storageCount}</span>
                 </button>
               </Tooltip>
             </div>
 
             {activeSnapshot && snapshots[0] && activeSnapshot.id !== snapshots[0].id && (
-              <div className="flex items-center gap-2 text-xs">
+              <div className="flex items-center gap-2 text-xs shrink-0">
                 <span className="px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 text-[11px] font-mono">
                   v{activeSnapshot.version}
                 </span>
@@ -1200,13 +1327,16 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
             )}
           </div>
 
-          {/* Active Tab Content */}
           <div className="flex-1 min-h-0">
             <div className={activeTab === 'preview' ? 'h-full' : 'hidden'}>
               <SandboxPreview
                 projectId={project.id}
+                snapshotId={activeSnapshot?.id ?? null}
                 files={activeFiles}
                 isStreaming={isStreaming}
+                isBuildingSandbox={isBuildingSandbox}
+                sandboxMeta={activeSnapshot?.sandboxMeta ?? null}
+                buildError={sandboxBuildError}
                 inspectMode={inspectMode}
                 onToggleInspectMode={setInspectMode}
                 selectedElement={selectedElement}
@@ -1219,11 +1349,12 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
                 }}
                 onRequestAutoFix={(err) =>
                   sendWorkflowRequest({
-                    prompt: `请修复沙箱捕获的错误：${err.message}`,
+                    prompt: `请修复后端沙箱/预览捕获的错误：${err.message}`,
                     errorContext: err,
                   })
                 }
-                onDbMutated={() => setDbRefreshSignal((n) => n + 1)}
+                onStorageMutated={() => setStorageRefreshSignal((n) => n + 1)}
+                onOpenTerminal={() => setActiveTab('terminal')}
                 onErrorStateChange={setHasActiveError}
               />
             </div>
@@ -1236,18 +1367,30 @@ export function WorkspaceClient({ projectId }: WorkspaceClientProps) {
               />
             )}
 
-            {activeTab === 'db' && (
-              <CloudDbPanel
+            {activeTab === 'terminal' && (
+              <SandboxTerminalPanel
                 projectId={project.id}
-                refreshSignal={dbRefreshSignal}
-                onCountChange={setDbCount}
+                isBuilding={isBuildingSandbox}
+                liveBuildLogs={liveBuildLogs}
+                savedBuildLogs={activeSnapshot?.buildLogs}
+                sandboxMeta={activeSnapshot?.sandboxMeta}
+                onTriggerRebuild={() => {
+                  if (activeSnapshot) runBackendSandboxBuild(activeSnapshot.id);
+                }}
+              />
+            )}
+
+            {activeTab === 'storage' && (
+              <StoragePanel
+                projectId={project.id}
+                refreshSignal={storageRefreshSignal}
+                onCountChange={setStorageCount}
               />
             )}
           </div>
         </main>
       </div>
 
-      {/* Modals */}
       <PublishModal
         open={publishOpen}
         onClose={() => setPublishOpen(false)}

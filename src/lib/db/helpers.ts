@@ -24,6 +24,7 @@ export function toProjectDTO(
     slug: row.slug,
     publishedSnapshotId: row.publishedSnapshotId,
     publishedAt: row.publishedAt ? row.publishedAt.toISOString() : null,
+    sandboxName: row.sandboxName ?? null,
     isFeatured: row.isFeatured,
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
@@ -39,6 +40,9 @@ export function toSnapshotDTO(row: typeof snapshots.$inferSelect): SnapshotDTO {
     summary: row.summary,
     source: row.source,
     files: row.filesJson ?? [],
+    hasCompiledHtml: Boolean(row.compiledHtml),
+    buildLogs: row.buildLogs ?? null,
+    sandboxMeta: row.sandboxMetaJson ?? null,
     createdAt: row.createdAt.toISOString(),
   };
 }

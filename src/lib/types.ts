@@ -24,6 +24,7 @@ export interface ProductPlan {
   appName: string;
   summary: string;
   designStyle: string;
+  storageMode?: 'localStorage' | 'cloudDB' | 'none';
   features: PlanFeatureItem[];
   collections: PlanCollectionItem[];
   plannedFiles: string[];
@@ -72,6 +73,16 @@ export interface MessageMetadata {
   errorContext?: SandboxErrorContext;
 }
 
+export interface SandboxBuildMeta {
+  provider: 'vercel-firecracker' | 'local-vite' | 'browser-fallback';
+  sandboxName: string;
+  region: string;
+  durationMs: number;
+  exitCode: number;
+  liveUrl?: string;
+  builtAt: string;
+}
+
 export interface ProjectDTO {
   id: string;
   workspaceId: string;
@@ -80,6 +91,7 @@ export interface ProjectDTO {
   slug: string | null;
   publishedSnapshotId: string | null;
   publishedAt: string | null;
+  sandboxName: string | null;
   isFeatured: boolean;
   createdAt: string;
   updatedAt: string;
@@ -93,6 +105,9 @@ export interface SnapshotDTO {
   summary: string;
   source: string;
   files: ProjectFile[];
+  hasCompiledHtml?: boolean;
+  buildLogs?: string | null;
+  sandboxMeta?: SandboxBuildMeta | null;
   createdAt: string;
 }
 

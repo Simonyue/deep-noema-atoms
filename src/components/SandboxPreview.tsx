@@ -1,32 +1,37 @@
 'use client';
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   Crosshair,
   Loader2,
   Monitor,
   RefreshCw,
+  Server,
   Smartphone,
   Sparkles,
   Tablet,
   Wand2,
   X,
-  Check,
 } from 'lucide-react';
-import { compileProjectToHtml } from '@/lib/sandbox/compiler';
 import { applyInstantTextPatch } from '@/lib/sandbox/instant-edit';
 import { Tooltip } from './Tooltip';
 import type {
   ProjectFile,
+  SandboxBuildMeta,
   SandboxErrorContext,
   SelectedElementContext,
 } from '@/lib/types';
 
 interface SandboxPreviewProps {
   projectId: string;
+  snapshotId: string | null;
   files: ProjectFile[];
   isStreaming: boolean;
+  isBuildingSandbox: boolean;
+  sandboxMeta?: SandboxBuildMeta | null;
+  buildError?: SandboxErrorContext | null;
   inspectMode: boolean;
   onToggleInspectMode: (enabled: boolean) => void;
   selectedElement: SelectedElementContext | null;
@@ -34,7 +39,8 @@ interface SandboxPreviewProps {
   onInstantSaveFiles: (updatedFiles: ProjectFile[], summary: string) => Promise<void>;
   onRequestAiEditForElement: () => void;
   onRequestAutoFix: (error: SandboxErrorContext) => void;
-  onDbMutated: () => void;
+  onStorageMutated: () => void;
+  onOpenTerminal: () => void;
   onErrorStateChange?: (hasError: boolean) => void;
 }
 
@@ -42,8 +48,12 @@ type ViewportMode = 'desktop' | 'tablet' | 'mobile';
 
 export function SandboxPreview({
   projectId,
+  snapshotId,
   files,
   isStreaming,
+  isBuildingSandbox,
+  sandboxMeta,
+  buildError,
   inspectMode,
   onToggleInspectMode,
   selectedElement,
@@ -51,7 +61,8 @@ export function SandboxPreview({
   onInstantSaveFiles,
   onRequestAiEditForElement,
   onRequestAutoFix,
-  onDbMutated,
+  onStorageMutated,
+  onOpenTerminal,
   onErrorStateChange,
 }: SandboxPreviewProps) {
   const iframeRef = useRef<HTMLIFrameElement>(null);
@@ -66,26 +77,19 @@ export function SandboxPreview({
   } | null>(null);
   const [savingInstant, setSavingInstant] = useState(false);
 
-  const compiled = useMemo(() => {
-    if (files.length === 0) return null;
-    return compileProjectToHtml({
-      projectId,
-      files,
-      interactiveInspector: true,
-    });
-  }, [projectId, files]);
-
+  // Reset runtime error whenever snapshot or backend build completes
   useEffect(() => {
     setRuntimeError(null);
     setDismissedErrorKey('');
-  }, [files, reloadNonce]);
+  }, [snapshotId, sandboxMeta?.builtAt, reloadNonce]);
 
+  // Sync inspectMode into iframe
   useEffect(() => {
     const win = iframeRef.current?.contentWindow;
     if (win) {
       win.postMessage({ __atoms: true, type: 'SET_INSPECT_MODE', enabled: inspectMode }, '*');
     }
-  }, [inspectMode, compiled, reloadNonce]);
+  }, [inspectMode, snapshotId, reloadNonce]);
 
   useEffect(() => {
     setInstantText(selectedElement?.textContent || '');
@@ -106,19 +110,21 @@ export function SandboxPreview({
         onSelectElement(data.element as SelectedElementContext);
       } else if (data.type === 'SANDBOX_ERROR' && data.error) {
         setRuntimeError(data.error as SandboxErrorContext);
-      } else if (data.type === 'DB_MUTATED') {
-        onDbMutated();
+      } else if (data.type === 'DB_MUTATED' || data.type === 'STORAGE_MUTATED') {
+        onStorageMutated();
       }
     };
     window.addEventListener('message', handler);
     return () => window.removeEventListener('message', handler);
-  }, [inspectMode, onSelectElement, onDbMutated]);
+  }, [inspectMode, onSelectElement, onStorageMutated]);
 
-  const activeError: SandboxErrorContext | null = compiled?.error || runtimeError;
+  const activeError: SandboxErrorContext | null = buildError || runtimeError;
   const activeErrorKey = activeError
     ? `${activeError.phase}:${activeError.file || ''}:${activeError.message}`
     : '';
-  const showErrorBar = Boolean(activeError && activeErrorKey !== dismissedErrorKey && !isStreaming);
+  const showErrorBar = Boolean(
+    activeError && activeErrorKey !== dismissedErrorKey && !isStreaming && !isBuildingSandbox
+  );
 
   useEffect(() => {
     onErrorStateChange?.(showErrorBar);
@@ -146,7 +152,7 @@ export function SandboxPreview({
         `Visual Editor · ${result.changedFile}`
       );
       onSelectElement({ ...selectedElement, textContent: instantText.trim() });
-      setInstantFeedback({ type: 'ok', text: `已保存 (${result.changedFile})` });
+      setInstantFeedback({ type: 'ok', text: `已保存并同步后端构建 (${result.changedFile})` });
     } finally {
       setSavingInstant(false);
     }
@@ -160,6 +166,10 @@ export function SandboxPreview({
     );
   };
 
+  const renderUrl = snapshotId
+    ? `/api/sandbox/${encodeURIComponent(projectId)}/render?snapshotId=${encodeURIComponent(snapshotId)}&inspect=1&b=${encodeURIComponent(sandboxMeta?.builtAt || '0')}&r=${reloadNonce}`
+    : null;
+
   const viewportWidthClass =
     viewport === 'mobile'
       ? 'w-[390px] max-w-full rounded-[28px] shadow-[0_16px_48px_rgba(0,0,0,0.12)] border border-black/[0.08]'
@@ -171,25 +181,63 @@ export function SandboxPreview({
     <div className="h-full flex flex-col bg-[#f5f5f7] relative min-h-0">
       {/* Preview Sub-toolbar */}
       <div className="flex items-center justify-between gap-2 px-3.5 py-2 border-b border-black/[0.06] bg-white/85 backdrop-blur-md">
-        <Tooltip
-          content="Visual Editor 点选修改"
-          subtext="开启后点击页面任意元素，支持 0ms 即时改文案或发给 Alex 改样式"
-          side="bottom"
-        >
-          <button
-            type="button"
-            disabled={!compiled || isStreaming}
-            onClick={() => onToggleInspectMode(!inspectMode)}
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all disabled:opacity-40 ${
-              inspectMode
-                ? 'bg-[#0071e3] text-white shadow-xs'
-                : 'border border-black/[0.08] bg-white text-zinc-700 hover:bg-zinc-50'
-            }`}
+        <div className="flex items-center gap-2">
+          <Tooltip
+            content="Visual Editor 点选修改"
+            subtext="开启后点击页面任意元素，支持 0ms 即时改文案或发给 Alex 改样式"
+            side="bottom"
           >
-            <Crosshair className="w-3.5 h-3.5" />
-            <span>点选修改</span>
-          </button>
-        </Tooltip>
+            <button
+              type="button"
+              disabled={!renderUrl || isStreaming || isBuildingSandbox}
+              onClick={() => onToggleInspectMode(!inspectMode)}
+              className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium transition-all disabled:opacity-40 ${
+                inspectMode
+                  ? 'bg-[#0071e3] text-white shadow-xs'
+                  : 'border border-black/[0.08] bg-white text-zinc-700 hover:bg-zinc-50'
+              }`}
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              <span>点选修改</span>
+            </button>
+          </Tooltip>
+
+          {/* Backend Sandbox Status Badge */}
+          <Tooltip
+            content="后端隔离执行沙箱"
+            subtext="点击切换 Terminal 查看真实 Firecracker 容器日志或执行 Shell 命令"
+            side="bottom"
+          >
+            <button
+              type="button"
+              onClick={onOpenTerminal}
+              className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full border text-[11px] font-mono transition ${
+                isBuildingSandbox
+                  ? 'bg-[#0071e3]/10 border-[#0071e3]/30 text-[#0071e3]'
+                  : sandboxMeta?.exitCode === 0
+                    ? 'bg-emerald-50 border-emerald-200/80 text-emerald-700 hover:bg-emerald-100/70'
+                    : sandboxMeta && sandboxMeta.exitCode !== 0
+                      ? 'bg-rose-50 border-rose-200 text-rose-700'
+                      : 'bg-zinc-100 border-black/[0.06] text-zinc-500 hover:bg-zinc-200/70'
+              }`}
+            >
+              {isBuildingSandbox ? (
+                <Loader2 className="w-3 h-3 animate-spin" />
+              ) : (
+                <Server className="w-3 h-3" />
+              )}
+              <span>
+                {isBuildingSandbox
+                  ? '沙箱构建中...'
+                  : sandboxMeta?.provider === 'vercel-firecracker'
+                    ? `Firecracker · ${sandboxMeta.region}`
+                    : sandboxMeta?.provider === 'local-vite'
+                      ? 'Backend Sandbox'
+                      : 'Sandbox'}
+              </span>
+            </button>
+          </Tooltip>
+        </div>
 
         <div className="flex items-center gap-1.5">
           <div className="inline-flex items-center p-0.5 rounded-full bg-zinc-200/65">
@@ -291,19 +339,23 @@ export function SandboxPreview({
         </div>
       )}
 
-      {/* Main Preview Canvas */}
+      {/* Main Preview Canvas (Real HTTP URL -> Native Same-Origin localStorage!) */}
       <div className="flex-1 min-h-0 flex items-center justify-center overflow-auto">
-        {!compiled ? (
+        {!renderUrl ? (
           <div className="flex flex-col items-center justify-center gap-3 text-zinc-400">
             <div className="w-11 h-11 rounded-2xl bg-white border border-black/[0.06] shadow-xs flex items-center justify-center text-[#0071e3]">
-              {isStreaming ? (
+              {isStreaming || isBuildingSandbox ? (
                 <Loader2 className="w-5 h-5 animate-spin" />
               ) : (
                 <Sparkles className="w-5 h-5" />
               )}
             </div>
             <span className="text-xs font-medium text-zinc-500">
-              {isStreaming ? '正在构建实时预览...' : '等待生成预览'}
+              {isBuildingSandbox
+                ? '后端沙箱正在执行 Vite 构建...'
+                : isStreaming
+                  ? 'Alex 正在编写代码...'
+                  : '等待生成预览'}
             </span>
           </div>
         ) : (
@@ -313,18 +365,18 @@ export function SandboxPreview({
             } ${viewportWidthClass}`}
           >
             <iframe
-              key={`${projectId}-${reloadNonce}`}
+              key={renderUrl}
               ref={iframeRef}
               title="Atoms Sandbox Preview"
-              srcDoc={compiled.html}
+              src={renderUrl}
               sandbox="allow-scripts allow-forms allow-modals allow-popups allow-downloads allow-same-origin"
               className="w-full h-full border-0 bg-white"
             />
 
-            {isStreaming && (
+            {(isStreaming || isBuildingSandbox) && (
               <div className="absolute top-3 right-3 inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#1d1d1f]/85 text-white text-xs shadow-lg backdrop-blur-md">
                 <Loader2 className="w-3.5 h-3.5 animate-spin text-[#60a5fa]" />
-                <span>更新中</span>
+                <span>{isBuildingSandbox ? '后端沙箱构建中' : '更新代码中'}</span>
               </div>
             )}
           </div>

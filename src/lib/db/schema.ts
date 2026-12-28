@@ -7,7 +7,7 @@ import {
   jsonb,
   index,
 } from 'drizzle-orm/pg-core';
-import type { ProjectFile, MessageMetadata } from '../types';
+import type { ProjectFile, MessageMetadata, SandboxBuildMeta } from '../types';
 
 export const projects = pgTable(
   'projects',
@@ -19,6 +19,7 @@ export const projects = pgTable(
     slug: text('slug').unique(),
     publishedSnapshotId: text('published_snapshot_id'),
     publishedAt: timestamp('published_at', { withTimezone: true }),
+    sandboxName: text('sandbox_name'),
     isFeatured: boolean('is_featured').notNull().default(false),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
@@ -40,6 +41,9 @@ export const snapshots = pgTable(
     summary: text('summary').notNull().default(''),
     source: text('source').notNull().default('agent'),
     filesJson: jsonb('files_json').$type<ProjectFile[]>().notNull(),
+    compiledHtml: text('compiled_html'),
+    buildLogs: text('build_logs'),
+    sandboxMetaJson: jsonb('sandbox_meta_json').$type<SandboxBuildMeta>(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [index('idx_snapshots_project_version').on(t.projectId, t.version)]
