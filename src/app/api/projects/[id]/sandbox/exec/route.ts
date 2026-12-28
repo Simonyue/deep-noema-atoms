@@ -7,7 +7,7 @@ import { execInBackendSandbox } from '@/lib/sandbox/backend-sandbox';
 import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/utils';
 
-export const maxDuration = 60;
+export const maxDuration = 120;
 export const dynamic = 'force-dynamic';
 
 const execSchema = z.object({

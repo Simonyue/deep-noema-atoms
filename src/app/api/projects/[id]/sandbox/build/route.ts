@@ -4,7 +4,7 @@ import { getDb, projects, snapshots } from '@/lib/db';
 import { getLatestSnapshot, toSnapshotDTO } from '@/lib/db/helpers';
 import { buildProjectInBackendSandbox } from '@/lib/sandbox/backend-sandbox';
 
-export const maxDuration = 60;
+export const maxDuration = 240;
 export const dynamic = 'force-dynamic';
 
 export async function POST(

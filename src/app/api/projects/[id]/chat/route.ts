@@ -5,7 +5,7 @@ import { checkRateLimit } from '@/lib/rate-limit';
 import { getClientIp } from '@/lib/utils';
 import type { SSEEvent } from '@/lib/types';
 
-export const maxDuration = 60;
+export const maxDuration = 240;
 export const dynamic = 'force-dynamic';
 
 const chatRequestSchema = z.object({
