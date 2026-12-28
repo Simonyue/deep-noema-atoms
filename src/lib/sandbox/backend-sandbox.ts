@@ -10,7 +10,7 @@ import type { ProjectFile, SandboxBuildMeta } from '../types';
 
 const execFileAsync = promisify(execFile);
 
-const BASE_SANDBOX_NAME = 'atoms-vite-base-v1';
+const BASE_SANDBOX_NAME = 'atoms-vite-base-v2';
 const SANDBOX_APP_DIR = '/vercel/sandbox/app';
 const SANDBOX_REGION = 'sin1' as const;
 
@@ -66,40 +66,58 @@ async function ensureBaseSandbox(log: (msg: string) => void): Promise<void> {
     // Base sandbox does not exist yet — create & snapshot it once with Vite+React+Tailwind preinstalled
   }
 
-  log('[sandbox] 初始化共享基础 Firecracker 镜像 (atoms-vite-base-v1 · sin1)...');
-  const base = await Sandbox.getOrCreate({
-    name: BASE_SANDBOX_NAME,
-    region: SANDBOX_REGION,
-    resources: { vcpus: 2 },
-    timeout: 10 * 60 * 1000,
-    persistent: true,
-    keepLastSnapshots: { count: 1 },
-    ...(auth || {}),
-    onCreate: async (sbx) => {
-      await sbx.mkDir(SANDBOX_APP_DIR);
-      await sbx.writeFiles([
-        {
-          path: `${SANDBOX_APP_DIR}/package.json`,
-          content: Buffer.from(buildBasePackageJson('atoms-base')),
-        },
-      ]);
-      log('[sandbox] $ npm install (预装 Vite 6 + React 19 + Tailwind v4 + Lucide + Recharts)...');
-      const res = await sbx.runCommand({
-        cmd: 'npm',
-        args: ['install', '--no-audit', '--no-fund'],
-        cwd: SANDBOX_APP_DIR,
-        stdout: createLineWritable((l) => log(`  ${l}`)),
-        stderr: createLineWritable((l) => log(`  ${l}`)),
-      });
-      if (res.exitCode !== 0) {
-        throw new Error(`Base template npm install failed (exit ${res.exitCode})`);
-      }
-    },
-  });
+  log(`[sandbox] 初始化共享基础 Firecracker 镜像 (${BASE_SANDBOX_NAME} · ${SANDBOX_REGION})...`);
+  let base: Sandbox | null = null;
+  try {
+    base = await Sandbox.getOrCreate({
+      name: BASE_SANDBOX_NAME,
+      region: SANDBOX_REGION,
+      resources: { vcpus: 2 },
+      timeout: 10 * 60 * 1000,
+      persistent: true,
+      keepLastSnapshots: { count: 1 },
+      ...(auth || {}),
+      onCreate: async (sbx) => {
+        const mk = await sbx.runCommand({
+          cmd: 'mkdir',
+          args: ['-p', SANDBOX_APP_DIR],
+        });
+        if (mk.exitCode !== 0) {
+          throw new Error(`Failed to create ${SANDBOX_APP_DIR}: ${await mk.stderr()}`);
+        }
+        await sbx.writeFiles([
+          {
+            path: `${SANDBOX_APP_DIR}/package.json`,
+            content: Buffer.from(buildBasePackageJson('atoms-base')),
+          },
+        ]);
+        log('[sandbox] $ npm install (预装 Vite 6 + React 19 + Tailwind v4 + Lucide + Recharts)...');
+        const res = await sbx.runCommand({
+          cmd: 'npm',
+          args: ['install', '--no-audit', '--no-fund'],
+          cwd: SANDBOX_APP_DIR,
+          stdout: createLineWritable((l) => log(`  ${l}`)),
+          stderr: createLineWritable((l) => log(`  ${l}`)),
+        });
+        if (res.exitCode !== 0) {
+          throw new Error(`Base template npm install failed (exit ${res.exitCode})`);
+        }
+      },
+    });
 
-  // Stop base sandbox synchronously so its persistent filesystem snapshot is immediately forkable
-  log('[sandbox] 生成基础镜像快照，后续项目将毫秒级 Fork 复用...');
-  await base.stop();
+    // Stop base sandbox synchronously so its persistent filesystem snapshot is immediately forkable
+    log('[sandbox] 生成基础镜像快照，后续项目将毫秒级 Fork 复用...');
+    await base.stop();
+  } catch (err) {
+    // Clean up any half-initialized base sandbox so future builds don't fork a broken snapshot
+    try {
+      const broken = base || (await Sandbox.get({ name: BASE_SANDBOX_NAME, ...(auth || {}) }));
+      await broken.delete();
+    } catch {
+      // Ignore cleanup error
+    }
+    throw err;
+  }
 }
 
 async function getOrForkProjectSandbox(
@@ -199,8 +217,18 @@ export async function buildProjectInBackendSandbox(params: {
         }))
       );
 
-      if (needsInstall) {
-        log(`[sandbox] $ npm install (${extraPackages.join(', ')})`);
+      const viteCheck = await sbx.runCommand({
+        cmd: 'bash',
+        args: ['-c', `test -x ${SANDBOX_APP_DIR}/node_modules/.bin/vite`],
+      });
+      const missingNodeModules = viteCheck.exitCode !== 0;
+
+      if (needsInstall || missingNodeModules) {
+        log(
+          needsInstall
+            ? `[sandbox] $ npm install (${extraPackages.join(', ')})`
+            : '[sandbox] $ npm install (补齐沙箱依赖环境)...'
+        );
         const installRes = await sbx.runCommand({
           cmd: 'npm',
           args: ['install', '--no-audit', '--no-fund'],
@@ -429,7 +457,8 @@ export async function execInBackendSandbox(params: {
     const logs: string[] = [];
     const sbx = await getOrForkProjectSandbox(projectId, (l) => logs.push(l));
 
-    // Ensure project files exist in /vercel/sandbox/app if sandbox was freshly forked
+    // Ensure project directory and files exist in /vercel/sandbox/app if sandbox was freshly forked
+    await sbx.runCommand({ cmd: 'mkdir', args: ['-p', SANDBOX_APP_DIR] });
     const check = await sbx.runCommand({
       cmd: 'bash',
       args: ['-c', `test -f ${SANDBOX_APP_DIR}/src/App.tsx`],
