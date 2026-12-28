@@ -39,6 +39,7 @@ const chatRequestSchema = z.object({
         appName: z.string(),
         summary: z.string(),
         designStyle: z.string(),
+        storageMode: z.enum(['localStorage', 'cloudDB', 'none']).optional(),
         features: z.array(
           z.object({
             id: z.string(),
